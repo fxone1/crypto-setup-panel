@@ -10,14 +10,20 @@ templates = Jinja2Templates(directory="templates")
 # -----------------------------
 # BYBIT VERİ ÇEKME (GÜVENLİ)
 # -----------------------------
-
 def get_bybit_klines(symbol="BTCUSDT", interval="60", limit=50):
-    url = "https://api.bybit.com/v5/market/kline"
+
+    interval_map = {
+        "60": "1h",
+        "5": "5m"
+    }
+
+    binance_interval = interval_map.get(interval, "1h")
+
+    url = "https://api.binance.com/api/v3/klines"
 
     params = {
-        "category": "linear",
         "symbol": symbol,
-        "interval": interval,
+        "interval": binance_interval,
         "limit": limit
     }
 
@@ -25,20 +31,31 @@ def get_bybit_klines(symbol="BTCUSDT", interval="60", limit=50):
         response = requests.get(url, params=params, timeout=10)
 
         if response.status_code != 200:
-            print("STATUS CODE ERROR:", response.status_code)
+            print("STATUS ERROR:", response.status_code)
+            return None
+
+        if not response.text:
+            print("EMPTY RESPONSE")
             return None
 
         data = response.json()
 
-        if "result" not in data or "list" not in data["result"]:
-            print("DATA FORMAT ERROR:", data)
+        if not isinstance(data, list):
+            print("FORMAT ERROR:", data)
             return None
 
-        return data
+        formatted = {
+            "result": {
+                "list": data[::-1]
+            }
+        }
+
+        return formatted
 
     except Exception as e:
         print("API ERROR:", e)
         return None
+
 
 
 # -----------------------------
