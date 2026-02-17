@@ -1,0 +1,139 @@
+
+from fastapi import FastAPI, Request, Form
+from fastapi.templating import Jinja2Templates
+from fastapi.responses import HTMLResponse
+import requests
+
+
+app = FastAPI()
+templates = Jinja2Templates(directory="templates")
+
+
+def detect_asset(text):
+    if "btc" in text or "bitcoin" in text:
+        return "Bitcoin"
+    elif "altın" in text:
+        return "Altın"
+    elif "bist" in text:
+        return "BIST"
+    else:
+        return "Belirsiz Varlık"
+
+
+def detect_timeframe(text):
+    if "1h" in text:
+        return "1 Saatlik"
+    elif "4h" in text:
+        return "4 Saatlik"
+    elif "günlük" in text:
+        return "Günlük"
+    else:
+        return "Belirtilmemiş Zaman Dilimi"
+
+
+def detect_direction(text):
+    if "yüksel" in text:
+        return "yukarı yönlü potansiyel"
+    elif "düş" in text:
+        return "aşağı yönlü risk"
+    else:
+        return "trend belirsiz"
+
+
+import random
+
+def get_bybit_klines(symbol="BTCUSDT", interval="60", limit=50):
+    url = "https://api.bybit.com/v5/market/kline"
+    params = {
+        "category": "linear",
+        "symbol": symbol,
+        "interval": interval,
+        "limit": limit
+    }
+
+    response = requests.get(url, params=params)
+    data = response.json()
+
+    return data
+
+def trading_brain(symbol, interval):
+    data = get_bybit_klines(symbol=symbol, interval=interval, limit=50)
+    klines = data["result"]["list"]
+
+    closes = [float(k[4]) for k in klines]
+    highs = [float(k[2]) for k in klines]
+    volumes = [float(k[5]) for k in klines]
+
+    score = 0
+
+    # --- BREAKOUT (40) ---
+    last_close = closes[0]
+    resistance = max(highs[1:21])
+    breakout = last_close > resistance
+    if breakout:
+        score += 40
+
+    # --- HACİM (30) ---
+    last_volume = volumes[0]
+    average_volume = sum(volumes[1:21]) / 20
+    volume_confirmation = last_volume > (average_volume * 1.2)
+    if volume_confirmation:
+        score += 30
+
+    # --- EMA (30) ---
+    def ema(values, period):
+        multiplier = 2 / (period + 1)
+        ema_value = values[-1]
+        for price in reversed(values[:-1]):
+            ema_value = (price - ema_value) * multiplier + ema_value
+        return ema_value
+
+    ema20 = ema(closes[:50], 20)
+    ema50 = ema(closes[:50], 50)
+
+    trend_up = ema20 > ema50
+    if trend_up:
+        score += 30
+
+    if score >= 70:
+        setup_quality = "GÜÇLÜ SETUP"
+    elif score >= 50:
+        setup_quality = "ORTA SEVİYE"
+    else:
+        setup_quality = "ZAYIF"
+
+    return f"""
+    Coin: {symbol}
+    Timeframe: {interval}
+
+    Breakout: {breakout}
+    Hacim: {volume_confirmation}
+    Trend: {trend_up}
+
+    Toplam Skor: {score} / 100
+    Değerlendirme: {setup_quality}
+    """
+
+
+
+   
+
+
+
+@app.get("/", response_class=HTMLResponse)
+async def read_form(request: Request):
+    return templates.TemplateResponse("index.html", {"request": request})
+
+
+@app.post("/", response_class=HTMLResponse)
+async def handle_form(
+    request: Request,
+    symbol: str = Form(...),
+    interval: str = Form(...)
+):
+    response_text = trading_brain(symbol, interval)
+
+    return templates.TemplateResponse("index.html", {
+        "request": request,
+        "response": response_text
+    })

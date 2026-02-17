@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Crypto Setup Analyzer</title>
+</head>
+<body>
+
+    <h2>Kripto Setup Analiz Paneli</h2>
+
+    <form method="post" action="/">
+        <label>Coin Seç:</label>
+        <select name="symbol">
+            <option value="BTCUSDT">BTC</option>
+            <option value="ETHUSDT">ETH</option>
+            <option value="XRPUSDT">XRP</option>
+        </select>
+
+        <br><br>
+
+        <label>Zaman Dilimi:</label>
+        <select name="interval">
+            <option value="60">1 Saat</option>
+            <option value="5">5 Dakika</option>
+        </select>
+
+        <br><br>
+
+        <button type="submit">Analiz Et</button>
+    </form>
+
+    <hr>
+
+   {% if response %}
+    <h3>Analiz Sonucu:</h3>
+    <pre>{{ response }}</pre>
+{% endif %}
+
